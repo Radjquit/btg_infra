@@ -9,8 +9,7 @@ services:
   front_beeteagether:
     ports:
       - "4000"
-    #image: registry.gitlab.com/radjquit/beateagether/beeteagether_front/btg_front:latest
-    image: btg_front:3
+    image: registry.gitlab.com/radjquit/beateagether/beeteagether_front/btg_front:latest
     restart: unless-stopped
 
   nginx:
