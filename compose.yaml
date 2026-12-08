@@ -13,7 +13,7 @@ services:
     restart: unless-stopped
 
   nginx:
-    image: registry.gitlab.com/radjquit/beateagether/btg_nginx:latest
+    image: registry.gitlab.com/radjquit/beateagether/docker_nginx:latest
     ports:
       - "80:80"
       # - "443:443"   # uncomment when you add TLS
