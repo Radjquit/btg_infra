@@ -1,0 +1,26 @@
+name: BeaTeaGether
+services:
+  back_beeteagether:
+    ports:
+      - "8080"
+    image: registry.gitlab.com/radjquit/beateagether/beeteagether_back/btg_back:latest
+    restart: unless-stopped
+
+  front_beeteagether:
+    ports:
+      - "4000"
+    #image: registry.gitlab.com/radjquit/beateagether/beeteagether_front/btg_front:latest
+    image: btg_front:3
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:stable-alpine
+    ports:
+      - "80:80"
+      # - "443:443"   # uncomment when you add TLS
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - front_beeteagether
+      - back_beeteagether
+    restart: unless-stopped
