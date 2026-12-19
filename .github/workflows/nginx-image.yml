@@ -1,0 +1,58 @@
+# Builds and pushes the Nginx image when the dockerfile changes,
+# then proposes the new INFRA_SHA through a bump PR on branch bump/nginx.
+name: Nginx image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - dockerfile
+
+concurrency:
+  group: nginx-image
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  IMAGE: ghcr.io/radjquit/btg/btg_nginx
+
+jobs:
+  build:
+    name: Build and push the Nginx image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ghcr.io/radjquit/btg/btg_nginx tagged with the commit SHA
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./dockerfile
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+
+  bump:
+    name: Bump INFRA_SHA through a PR on bump/nginx
+    needs: build
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/bump-versions.yml
+    with:
+      variable: INFRA_SHA
+      sha: ${{ github.sha }}
+      branch: bump/nginx
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}

@@ -1,24 +1,26 @@
+# Run with: docker compose --env-file versions.env <command>
 name: BeaTeaGether
 services:
   back_beeteagether:
     ports:
       - "8080"
-    image: registry.gitlab.com/radjquit/beateagether/beeteagether_back/btg_back:latest
+    image: ghcr.io/radjquit/btg/btg_back:${BACK_SHA:?BACK_SHA is not set}
     restart: unless-stopped
 
   front_beeteagether:
     ports:
       - "4000"
-    image: registry.gitlab.com/radjquit/beateagether/beeteagether_front/btg_front:latest
+    image: ghcr.io/radjquit/btg/btg_front:${FRONT_SHA:?FRONT_SHA is not set}
     restart: unless-stopped
 
   nginx:
-    image: registry.gitlab.com/radjquit/beateagether/docker_nginx:latest
+    image: ghcr.io/radjquit/btg/btg_nginx:${INFRA_SHA:?INFRA_SHA is not set}
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - /etc/nginx/certificates:/certificates:ro
+      - ./nginx:/etc/nginx/conf.d:ro
     depends_on:
       - front_beeteagether
       - back_beeteagether
