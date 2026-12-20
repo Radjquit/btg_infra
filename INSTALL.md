@@ -12,6 +12,8 @@ How it works:
 
 Requirements: Docker Engine with the Docker Compose v2 plugin (`docker compose version` must work), and SSH access with `sudo`.
 
+The VPS's SSH server does not listen on the default port 22. Note its port: the workflow reads it from the `VPS_PORT` repository variable (section 4).
+
 ### 1.1 Deploy user
 
 Create a dedicated user, and let it use Docker:
@@ -67,17 +69,19 @@ The content of the private key file `btg_deploy` becomes the `VPS_SSH_KEY` secre
 The workflow only connects if the VPS presents the expected host key. From a trusted machine, run:
 
 ```bash
-ssh-keyscan -t ed25519 <vps-host>
+ssh-keyscan -p <vps-port> -t ed25519 <vps-host>
 ```
 
 Check that the fingerprint matches the one shown on the VPS itself:
 
 ```bash
-ssh-keygen -lf <(ssh-keyscan -t ed25519 <vps-host> 2>/dev/null)   # from your machine
+ssh-keygen -lf <(ssh-keyscan -p <vps-port> -t ed25519 <vps-host> 2>/dev/null)   # from your machine
 sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub             # on the VPS
 ```
 
-If they match, the `ssh-keyscan` output line becomes the `VPS_KNOWN_HOSTS` secret. Use the same host name or IP as in `VPS_HOST`.
+If they match, the `ssh-keyscan` output line becomes the `VPS_KNOWN_HOSTS` secret. On a non-default port the line starts with `[<vps-host>]:<vps-port>`; keep it exactly as printed. Use the same host name or IP as in `VPS_HOST`, and the same port as in `VPS_PORT`.
+
+You can check the access with `ssh -i btg_deploy -p <vps-port> deploy@<vps-host> docker compose version`.
 
 ## 3. GitHub App for the bump PRs
 
@@ -109,7 +113,12 @@ Add these under Settings → Secrets and variables → Actions → **Secrets**.
 | btg_back | `BUMP_APP_PRIVATE_KEY` | Same GitHub App private key | `bump-infra.yml` → `bump-versions.yml` |
 | btg_back | `SONAR_TOKEN` | Already set | `pipeline.yml` |
 
-btg_back also keeps its existing `PACKAGE_ADDRESS` variable (under **Variables**), used by `pipeline.yml`.
+Add this under Settings → Secrets and variables → Actions → **Variables**:
+
+| Repository | Variable | Content | Used by |
+|---|---|---|---|
+| btg_infra | `VPS_PORT` | SSH port of the VPS (required: the Deploy workflow fails if it is not set) | `deploy.yml` |
+| btg_back | `PACKAGE_ADDRESS` | Already set | `pipeline.yml` |
 
 ## 5. SonarQube Cloud for btg_infra
 

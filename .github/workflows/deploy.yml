@@ -19,6 +19,8 @@ jobs:
     env:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER }}
+      # SSH port of the VPS (repository variable, required).
+      VPS_PORT: ${{ vars.VPS_PORT }}
       TARGET_DIR: /opt/btg
     steps:
       - name: Check out main
@@ -27,16 +29,17 @@ jobs:
       - name: Set up SSH key and known host
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          # The VPS host key line(s), as printed by `ssh-keyscan <host>` run once from a trusted machine.
+          # The VPS host key line(s), as printed by `ssh-keyscan -p <port> <host>` run once from a trusted machine.
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
+          [[ -n "$VPS_PORT" ]] || { echo "::error::The VPS_PORT repository variable is not set"; exit 1; }
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
-          printf 'Host vps\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
-            "$VPS_HOST" "$VPS_USER" > ~/.ssh/config
+          printf 'Host vps\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
+            "$VPS_HOST" "$VPS_PORT" "$VPS_USER" > ~/.ssh/config
 
       - name: Copy compose.yaml, versions.env, nginx/default.conf and deploy.sh to the VPS
         run: |
