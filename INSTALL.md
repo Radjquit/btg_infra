@@ -12,8 +12,6 @@ How it works:
 
 Requirements: Docker Engine with the Docker Compose v2 plugin (`docker compose version` must work), and SSH access with `sudo`.
 
-The VPS's SSH server does not listen on the default port 22. Note its port: the workflow reads it from the `VPS_PORT` repository variable (section 4).
-
 ### 1.1 Deploy user
 
 Create a dedicated user, and let it use Docker:
@@ -104,6 +102,7 @@ Add these under Settings → Secrets and variables → Actions → **Secrets**.
 |---|---|---|---|
 | btg_infra | `VPS_HOST` | VPS host name or IP | `deploy.yml` |
 | btg_infra | `VPS_USER` | `deploy` | `deploy.yml` |
+| btg_infra | `VPS_PORT` | SSH port of the VPS (required: the Deploy workflow fails if it is not set) | `deploy.yml` |
 | btg_infra | `VPS_SSH_KEY` | Private key `btg_deploy` (section 2.1) | `deploy.yml` |
 | btg_infra | `VPS_KNOWN_HOSTS` | `ssh-keyscan` output line (section 2.2) | `deploy.yml` |
 | btg_infra | `BUMP_APP_CLIENT_ID` | GitHub App Client ID (section 3) | `nginx-image.yml` → `bump-versions.yml` |
@@ -117,7 +116,6 @@ Add this under Settings → Secrets and variables → Actions → **Variables**:
 
 | Repository | Variable | Content | Used by |
 |---|---|---|---|
-| btg_infra | `VPS_PORT` | SSH port of the VPS (required: the Deploy workflow fails if it is not set) | `deploy.yml` |
 | btg_back | `PACKAGE_ADDRESS` | Already set | `pipeline.yml` |
 
 ## 5. SonarQube Cloud for btg_infra
