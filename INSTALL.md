@@ -113,7 +113,7 @@ btg_back also keeps its existing `PACKAGE_ADDRESS` variable (under **Variables**
 
 ## 5. SonarQube Cloud for btg_infra
 
-btg_infra is analysed by the `sonar` job of `nginx-image.yml`. It uses organization `radjquit` and project key `Radjquit_btg_docker_nginx`, set in `sonar-project.properties`.
+btg_infra is analysed by the `sonar` job of `nginx-image.yml`.
 
 1. In SonarQube Cloud, open the project → Administration → **Analysis Method**, and turn off **Automatic Analysis**. Otherwise the CI analysis is refused.
 2. Create a token (My Account → Security) and store it as the `SONAR_TOKEN` secret in btg_infra.
