@@ -17,7 +17,7 @@ usage() {
 }
 
 parse_args() {
-  while [ "$#" -gt 0 ]; do
+  while [[ "$#" -gt 0 ]]; do
     case "$1" in
       --dry-run) DRY_RUN=true ;;
       -h | --help)
@@ -36,7 +36,7 @@ parse_args() {
 
 run() {
   echo "+ $*"
-  if [ "$DRY_RUN" = false ]; then
+  if [[ "$DRY_RUN" == false ]]; then
     "$@"
   fi
 }
