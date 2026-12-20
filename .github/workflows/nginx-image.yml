@@ -1,0 +1,100 @@
+# Sonar quality gate on every PR and every push to main, except when only
+# versions.env changes (SHA bumps). On a push to main that changes the
+# dockerfile, it then builds and pushes the Nginx image and proposes the new
+# INFRA_SHA through a bump PR on branch bump/nginx.
+name: Sonar and Nginx image
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - versions.env
+  pull_request:
+    paths-ignore:
+      - versions.env
+
+# A new push to a PR cancels its run still in progress; runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+env:
+  IMAGE: ghcr.io/radjquit/btg/btg_nginx
+
+jobs:
+  # Same quality gate as btg_back (analysis + sonar.qualitygate.wait=true): no image
+  # is pushed unless the gate passes. To be moved into a shared pipeline in a later ticket.
+  sonar:
+    name: SonarQube Cloud analysis
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      dockerfile-changed: ${{ steps.changes.outputs.dockerfile }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Sonar needs full history for new-code detection and blame
+
+      - name: Detect a dockerfile change in this push
+        id: changes
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qx dockerfile; then
+            echo "dockerfile=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "dockerfile=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Analyze and wait for the quality gate
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.qualitygate.wait=true
+
+  build:
+    name: Build and push the Nginx image
+    needs: sonar
+    if: github.event_name == 'push' && needs.sonar.outputs.dockerfile-changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ghcr.io/radjquit/btg/btg_nginx tagged with the commit SHA
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./dockerfile
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+
+  bump:
+    name: Bump INFRA_SHA through a PR on bump/nginx
+    needs: build
+    permissions: {}
+    uses: ./.github/workflows/bump-versions.yml
+    with:
+      variable: INFRA_SHA
+      sha: ${{ github.sha }}
+      branch: bump/nginx
+    secrets:
+      app-client-id: ${{ secrets.BUMP_APP_CLIENT_ID }}
+      app-private-key: ${{ secrets.BUMP_APP_PRIVATE_KEY }}
