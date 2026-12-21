@@ -19,8 +19,8 @@ jobs:
     env:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER }}
-      # SSH port of the VPS (repository variable, required).
-      VPS_PORT: ${{ vars.VPS_PORT }}
+      # SSH port of the VPS (secret, required).
+      VPS_PORT: ${{ secrets.VPS_PORT }}
       TARGET_DIR: /opt/btg
     steps:
       - name: Check out main
@@ -32,7 +32,7 @@ jobs:
           # The VPS host key line(s), as printed by `ssh-keyscan -p <port> <host>` run once from a trusted machine.
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
-          [[ -n "$VPS_PORT" ]] || { echo "::error::The VPS_PORT repository variable is not set"; exit 1; }
+          [[ -n "$VPS_PORT" ]] || { echo "::error::The VPS_PORT secret is not set"; exit 1; }
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
