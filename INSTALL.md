@@ -103,15 +103,6 @@ sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub                          #
 
 The `SHA256:...` values must be identical. If they differ, stop: you scanned the wrong host or port, or something sits between you and the server.
 
-> **Windows:** the OpenSSH built into Windows (9.5) is too old for recent Ubuntu servers. Its `ssh-keyscan` fails with `choose_kex: unsupported KEX method sntrup761x25519-sha512@openssh.com`. Use the copy that comes with Git for Windows instead (or Git Bash, or WSL). In PowerShell:
->
-> ```powershell
-> & "C:\Program Files\Git\usr\bin\ssh-keyscan.exe" -p <vps-port> -t ed25519 <vps-host> | Out-File -Encoding ascii vps_hostkey.txt
-> & "C:\Program Files\Git\usr\bin\ssh-keygen.exe" -lf vps_hostkey.txt
-> ```
->
-> The first command writes the line to store in `vps_hostkey.txt`. The second one prints its fingerprint.
-
 #### Check the access
 
 ```bash
