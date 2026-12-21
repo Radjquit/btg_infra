@@ -64,22 +64,54 @@ The content of the private key file `btg_deploy` becomes the `VPS_SSH_KEY` secre
 
 ### 2.2 Host key (`VPS_KNOWN_HOSTS`)
 
-The workflow only connects if the VPS presents the expected host key. From a trusted machine, run:
+The VPS proves its identity with its SSH host key. A GitHub runner starts with an empty `known_hosts` file and nobody can answer the "Are you sure you want to continue connecting?" question for it. So you store the real host key as the `VPS_KNOWN_HOSTS` secret, and the Deploy workflow refuses to connect to any server that presents another key. This protects against someone posing as your VPS (man-in-the-middle).
+
+The secret is a single line in this form:
+
+```text
+[<vps-host>]:<vps-port> ssh-ed25519 AAAAC3Nza...
+```
+
+`<vps-host>` must be written exactly as in `VPS_HOST` (same IP, or same name), and `<vps-port>` must be equal to `VPS_PORT`. SSH looks the server up under that exact `[host]:port` entry.
+
+#### Recommended: read the key on the VPS
+
+In a session on the VPS that you already trust (your usual SSH login, or your hosting provider's web console), run:
+
+```bash
+cat /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+It prints `ssh-ed25519 AAAAC3Nza... root@<name>`. Build the secret from it: `[<vps-host>]:<vps-port>`, a space, then the first two fields (`ssh-ed25519 AAAAC3Nza...`). Leave out the trailing `root@<name>` comment.
+
+The key comes straight from the server, with no network scan, so there is nothing else to check.
+
+#### Alternative: scan from your machine
+
+From a trusted machine with a recent OpenSSH, run:
 
 ```bash
 ssh-keyscan -p <vps-port> -t ed25519 <vps-host>
 ```
 
-Check that the fingerprint matches the one shown on the VPS itself:
+It prints the line to store, already in the `[<vps-host>]:<vps-port> ssh-ed25519 ...` form. The scan goes over the network, so compare its fingerprint with the one on the VPS:
 
 ```bash
-ssh-keygen -lf <(ssh-keyscan -p <vps-port> -t ed25519 <vps-host> 2>/dev/null)   # from your machine
-sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub             # on the VPS
+ssh-keygen -lf <(ssh-keyscan -p <vps-port> -t ed25519 <vps-host> 2>/dev/null)   # from your machine (bash)
+sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub                          # on the VPS
 ```
 
-If they match, the `ssh-keyscan` output line becomes the `VPS_KNOWN_HOSTS` secret. On a non-default port the line starts with `[<vps-host>]:<vps-port>`; keep it exactly as printed. Use the same host name or IP as in `VPS_HOST`, and the same port as in `VPS_PORT`.
+The `SHA256:...` values must be identical. If they differ, stop: you scanned the wrong host or port, or something sits between you and the server.
 
-You can check the access with `ssh -i btg_deploy -p <vps-port> deploy@<vps-host> docker compose version`.
+#### Check the access
+
+```bash
+ssh -i btg_deploy -p <vps-port> deploy@<vps-host> docker compose version
+```
+
+#### When the host key changes
+
+The host key changes when the VPS is reinstalled or its SSH host keys are regenerated. The `[host]:port` entry also changes when you move to another server, IP, host name or SSH port. Deploys then fail with `Host key verification failed`. That is the protection working, not a bug: redo the steps above, and update `VPS_KNOWN_HOSTS` (and `VPS_HOST` or `VPS_PORT` if they changed).
 
 ## 3. GitHub App for the bump PRs
 
