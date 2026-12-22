@@ -41,6 +41,66 @@ sudo chown -R deploy:deploy /opt/btg
 /etc/nginx/certificates/radjquit.com.key
 ```
 
+### 1.4 Nginx logs
+
+Nginx writes its access and error logs to `/var/log/btg/nginx` on the VPS. logrotate starts a new file every day, compresses the older ones and deletes them after 10 days. Do this once, by hand, on the VPS.
+
+#### Create the log folder
+
+```bash
+sudo mkdir -p /var/log/btg/nginx
+```
+
+#### Install the logrotate configuration
+
+Install logrotate if `logrotate --version` doesn't work (`sudo apt install logrotate` on Debian or Ubuntu), then create the configuration:
+
+```bash
+sudo tee /etc/logrotate.d/btg-nginx > /dev/null <<'EOF'
+/var/log/btg/nginx/*.log {
+    daily
+    rotate 10
+    compress
+    delaycompress
+    missingok
+    sharedscripts
+    postrotate
+        # Nginx keeps running and switches to the new files.
+        cd /opt/btg && docker compose --env-file versions.env exec -T nginx nginx -s reopen
+    endscript
+}
+EOF
+```
+
+#### Check the rotation
+
+Once Nginx is running (after the first deployment), check the configuration without changing anything, then force one rotation:
+
+```bash
+sudo logrotate --debug /etc/logrotate.d/btg-nginx
+sudo logrotate --force /etc/logrotate.d/btg-nginx
+ls -l /var/log/btg/nginx
+```
+
+`access.log.1` and `error.log.1` must exist. Open the site, then check that the new request is in `access.log`.
+
+logrotate runs by itself every day. On a system with systemd, `systemctl list-timers logrotate.timer` shows the next run.
+
+#### Read the logs
+
+```bash
+sudo tail -f /var/log/btg/nginx/access.log    # today, live
+sudo less /var/log/btg/nginx/access.log.1     # previous file, not compressed yet
+sudo zless /var/log/btg/nginx/access.log.2.gz # older files, compressed
+sudo sh -c 'zgrep " 500 " /var/log/btg/nginx/access.log*' # search in all files, compressed or not
+```
+
+The most recent logs are also available from Docker, in `/opt/btg`. Docker keeps its own copy, limited to 3 files of 10 MB and lost when the container is recreated:
+
+```bash
+docker compose --env-file versions.env logs nginx
+```
+
 ## 2. SSH access for the Deploy workflow
 
 ### 2.1 Key pair
@@ -164,13 +224,26 @@ The analysis runs on every PR and every push to `main`, except when only `versio
 1. Merging to `main` in btg_back builds the image `ghcr.io/radjquit/btg/btg_back:<full SHA>`, then opens (or replaces) a PR in btg_infra on `bump/btg_back` that sets `BACK_SHA`.
 2. Merging a change to `dockerfile` in btg_infra builds `btg_nginx:<full SHA>`, then opens (or replaces) a PR on `bump/nginx` that sets `INFRA_SHA`.
 3. Merge the bump PRs you want to release. Merging alone does not deploy.
-4. In btg_infra, go to Actions → **Deploy** → **Run workflow** on `main`. The workflow copies `compose.yaml`, `versions.env`, `deploy.sh` and `nginx/default.conf` to `/opt/btg` and runs `deploy.sh`. The script pulls the images, runs `docker compose up -d`, then checks the Nginx config with `nginx -t` and reloads Nginx. Any error fails the run. There is no automatic rollback.
+4. In btg_infra, go to Actions → **Deploy** → **Run workflow** on `main`. The workflow copies `compose.yaml`, `versions.env`, `deploy.sh` and `nginx/default.conf` to `/opt/btg` and runs `deploy.sh`. The script pulls the images, runs `docker compose up -d` and waits until the back and the front are healthy, then checks the Nginx config with `nginx -t` and reloads Nginx. Any error fails the run. There is no automatic rollback.
 
-To see what a deployment would do, without changing anything, run `./deploy.sh --dry-run` in `/opt/btg` on the VPS.
+### Manual commands on the VPS
+
+Run these in `/opt/btg`, as a user who can use Docker (for example `deploy`). They act on the back, the front and Nginx together.
+
+| Command | What it does |
+|---|---|
+| `./deploy.sh` | Deploys, like the **Deploy** workflow, with the files already in `/opt/btg`. |
+| `./deploy.sh stop` | Stops everything. The site stays offline until the next start, even after a VPS reboot. |
+| `./deploy.sh start` | Starts the versions listed in `versions.env`, without looking for newer images. Fails if the back or the front isn't healthy in time. |
+| `./deploy.sh restart` | Runs `stop`, then `start`. The site is offline for a moment. |
+| `./deploy.sh down` | Stops everything and removes the containers and their network. The images and the log files in `/var/log/btg/nginx` are kept, but Docker's copy of the logs is lost. `./deploy.sh start` creates the containers again. |
+
+Add `--dry-run` to any of them to see what it would do, without changing anything.
 
 ## 7. First deployment checklist
 
 - [ ] Sections 1 to 5 are done.
 - [ ] `versions.env` on `main` no longer holds placeholder SHAs (`0000…`). Merge the first `bump/btg_back` and `bump/nginx` PRs first. `FRONT_SHA` stays `latest` until btg_front publishes SHA tags.
 - [ ] The certificates are in `/etc/nginx/certificates`.
+- [ ] The Nginx log folder and the logrotate configuration are installed (section 1.4).
 - [ ] Run **Deploy**, then check `docker compose --env-file versions.env ps` in `/opt/btg`.
