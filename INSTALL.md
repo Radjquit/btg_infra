@@ -226,7 +226,18 @@ The analysis runs on every PR and every push to `main`, except when only `versio
 3. Merge the bump PRs you want to release. Merging alone does not deploy.
 4. In btg_infra, go to Actions → **Deploy** → **Run workflow** on `main`. The workflow copies `compose.yaml`, `versions.env`, `deploy.sh` and `nginx/default.conf` to `/opt/btg` and runs `deploy.sh`. The script pulls the images, runs `docker compose up -d` and waits until the back and the front are healthy, then checks the Nginx config with `nginx -t` and reloads Nginx. Any error fails the run. There is no automatic rollback.
 
-To see what a deployment would do, without changing anything, run `./deploy.sh --dry-run` in `/opt/btg` on the VPS.
+### Manual commands on the VPS
+
+Run these in `/opt/btg`, as a user who can use Docker (for example `deploy`). They act on the back, the front and Nginx together.
+
+| Command | What it does |
+|---|---|
+| `./deploy.sh` | Deploys, like the **Deploy** workflow, with the files already in `/opt/btg`. |
+| `./deploy.sh stop` | Stops everything. The site stays offline until the next start, even after a VPS reboot. |
+| `./deploy.sh start` | Starts the versions listed in `versions.env`, without looking for newer images. Fails if the back or the front isn't healthy in time. |
+| `./deploy.sh restart` | Runs `stop`, then `start`. The site is offline for a moment. |
+
+Add `--dry-run` to any of them to see what it would do, without changing anything.
 
 ## 7. First deployment checklist
 
