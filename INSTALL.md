@@ -236,6 +236,7 @@ Run these in `/opt/btg`, as a user who can use Docker (for example `deploy`). Th
 | `./deploy.sh stop` | Stops everything. The site stays offline until the next start, even after a VPS reboot. |
 | `./deploy.sh start` | Starts the versions listed in `versions.env`, without looking for newer images. Fails if the back or the front isn't healthy in time. |
 | `./deploy.sh restart` | Runs `stop`, then `start`. The site is offline for a moment. |
+| `./deploy.sh down` | Stops everything and removes the containers and their network. The images and the log files in `/var/log/btg/nginx` are kept, but Docker's copy of the logs is lost. `./deploy.sh start` creates the containers again. |
 
 Add `--dry-run` to any of them to see what it would do, without changing anything.
 

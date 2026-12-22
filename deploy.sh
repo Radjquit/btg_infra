@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy script, copied to the VPS deployment folder (/opt/btg) together with
 # compose.yaml, versions.env and nginx/default.conf, and run there by deploy.yml.
-# It can also be run by hand on the VPS, to deploy, stop, start or restart the site.
+# It can also be run by hand on the VPS, to deploy, stop, start, restart or remove the site.
 # Run ./deploy.sh --help to see the commands.
 set -euo pipefail
 
@@ -14,7 +14,7 @@ COMPOSE=(docker compose --env-file versions.env)
 
 usage() {
   cat <<EOF
-Usage: $0 [stop|start|restart] [--dry-run]
+Usage: $0 [stop|start|restart|down] [--dry-run]
 
 Without a command, it deploys: pulls the images, starts what changed and reloads Nginx.
 
@@ -22,6 +22,7 @@ Commands, for the back, the front and Nginx together:
   stop       stop everything, until the next start
   start      start the versions listed in versions.env
   restart    stop, then start
+  down       stop everything and remove the containers and their network
 
 Options:
   --dry-run  print the commands instead of running them
@@ -32,7 +33,7 @@ EOF
 parse_args() {
   while [[ "$#" -gt 0 ]]; do
     case "$1" in
-      stop | start | restart)
+      stop | start | restart | down)
         if [[ "$ACTION" != deploy ]]; then
           echo "Only one command is allowed: $ACTION or $1" >&2
           exit 2
@@ -75,6 +76,11 @@ stop_services() {
   run "${COMPOSE[@]}" stop
 }
 
+remove_services() {
+  # Removes the containers and their network. Images and the log files on the VPS are kept.
+  run "${COMPOSE[@]}" down
+}
+
 reload_nginx() {
   # Validate the mounted config first, so a broken config is never loaded.
   run "${COMPOSE[@]}" exec -T nginx nginx -t
@@ -101,6 +107,9 @@ main() {
       stop_services
       start_services
       reload_nginx
+      ;;
+    down)
+      remove_services
       ;;
   esac
   echo "Finished: $ACTION."
