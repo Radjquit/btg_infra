@@ -44,7 +44,8 @@ run() {
 pull_and_up() {
   run "${COMPOSE[@]}" pull
   # up -d only recreates the containers whose image or config changed.
-  run "${COMPOSE[@]}" up -d
+  # --wait fails the deployment when the back or the front doesn't become healthy in time.
+  run "${COMPOSE[@]}" up -d --wait --wait-timeout 60
 }
 
 reload_nginx() {
