@@ -41,6 +41,21 @@ sudo chown -R deploy:deploy /opt/btg
 /etc/nginx/certificates/radjquit.com.key
 ```
 
+Nginx doesn't run as root in its container, but as user 101. Let this user read the private key, and nobody else besides root:
+
+```bash
+sudo chown root:101 /etc/nginx/certificates/radjquit.com.key
+sudo chmod 640 /etc/nginx/certificates/radjquit.com.key
+```
+
+Then check it. This must print `OK`:
+
+```bash
+sudo setpriv --reuid=101 --regid=101 --clear-groups test -r /etc/nginx/certificates/radjquit.com.key && echo OK
+```
+
+> Without this, Nginx doesn't start and the site is offline. Do it again each time you replace the key.
+
 ### 1.4 Nginx logs
 
 Nginx writes its access and error logs to `/var/log/btg/nginx` on the VPS. logrotate starts a new file every day, compresses the older ones and deletes them after 10 days. Do this once, by hand, on the VPS.
@@ -49,7 +64,11 @@ Nginx writes its access and error logs to `/var/log/btg/nginx` on the VPS. logro
 
 ```bash
 sudo mkdir -p /var/log/btg/nginx
+sudo chown -R 101:101 /var/log/btg/nginx
+sudo chmod 755 /var/log/btg/nginx
 ```
+
+User 101 is the one that runs Nginx in its container. Without the `chown`, Nginx can't write its logs and doesn't start.
 
 #### Install the logrotate configuration
 
@@ -244,6 +263,6 @@ Add `--dry-run` to any of them to see what it would do, without changing anythin
 
 - [ ] Sections 1 to 5 are done.
 - [ ] `versions.env` on `main` no longer holds placeholder SHAs (`0000…`). Merge the first `bump/btg_back` and `bump/nginx` PRs first. `FRONT_SHA` stays `latest` until btg_front publishes SHA tags.
-- [ ] The certificates are in `/etc/nginx/certificates`.
-- [ ] The Nginx log folder and the logrotate configuration are installed (section 1.4).
+- [ ] The certificates are in `/etc/nginx/certificates`, and user 101 can read the key (section 1.3).
+- [ ] The Nginx log folder belongs to user 101, and the logrotate configuration is installed (section 1.4).
 - [ ] Run **Deploy**, then check `docker compose --env-file versions.env ps` in `/opt/btg`.
