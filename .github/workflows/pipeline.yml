@@ -1,0 +1,93 @@
+# Orchestrates the jobs. The jobs themselves are in btg_shared.
+#
+#   changes -> sonar -> image (when the dockerfile changed) -> CI result
+#                                                           -> bump (main only)
+#
+# On a pull request, the Nginx image is built and scanned, but not pushed. A
+# critical or high vulnerability that has a fix fails the scan. On main, the image
+# is also pushed, and the new INFRA_SHA is proposed through a bump PR on
+# branch bump/nginx. When only versions.env changes (SHA bumps), nothing runs on
+# main, and a pull request only gets the "CI result" check.
+name: Sonar and Nginx image
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - versions.env
+  # No paths-ignore here: the required check "CI result" must run on every PR.
+  pull_request:
+
+# A new push to a PR cancels its run still in progress; runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  changes:
+    name: Changes
+    permissions:
+      contents: read
+    uses: Radjquit/btg_shared/.github/workflows/detect-changes.yml@main
+
+  sonar:
+    name: Sonar
+    needs: changes
+    if: needs.changes.outputs.only-versions == 'false'
+    permissions:
+      contents: read
+      id-token: write
+    uses: Radjquit/btg_shared/.github/workflows/sonar.yml@main
+
+  # No image is pushed unless the quality gate passes.
+  image:
+    name: Nginx image
+    needs: [changes, sonar]
+    if: needs.changes.outputs.dockerfile == 'true'
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+      actions: read
+      pull-requests: write
+    uses: Radjquit/btg_shared/.github/workflows/docker-image.yml@main
+    with:
+      image: ghcr.io/radjquit/btg/btg_nginx
+      dockerfile: dockerfile
+      architectures: '["amd64"]'
+      push: ${{ github.event_name == 'push' }}
+      # The image is only tagged with the full commit SHA, the value of INFRA_SHA.
+      tags: type=sha,format=long,prefix=
+
+  bump:
+    name: Bump INFRA_SHA through a PR on bump/nginx
+    needs: image
+    if: github.event_name == 'push'
+    permissions: {}
+    uses: Radjquit/btg_shared/.github/workflows/bump-versions.yml@main
+    with:
+      variable: INFRA_SHA
+      sha: ${{ github.sha }}
+      branch: bump/nginx
+    secrets:
+      app-client-id: ${{ secrets.BUMP_APP_CLIENT_ID }}
+      app-private-key: ${{ secrets.BUMP_APP_PRIVATE_KEY }}
+
+  # Merge gate. This is the check to require on main. It always runs, and fails
+  # unless every job that was needed for these changes succeeded.
+  ci-result:
+    name: CI result
+    if: always()
+    needs: [changes, sonar, image]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check that every job succeeded
+        uses: Radjquit/btg_shared/ci/ci-result@main
+        with:
+          needs: ${{ toJSON(needs) }}
+          may-be-skipped: >-
+            ${{ needs.changes.outputs.only-versions == 'true' && 'sonar' || '' }}
+            ${{ needs.changes.outputs.dockerfile == 'false' && 'image' || '' }}
