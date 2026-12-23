@@ -1,0 +1,28 @@
+# Manual release of what is on main: creates the next vX.Y.Z tag and its GitHub
+# Release. It doesn't deploy anything. The job itself is in btg_shared.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      change:
+        description: What changed since the last version (ignored for the first one, v1.0.0)
+        required: true
+        default: minor
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions: {}
+
+jobs:
+  release:
+    name: Release
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    uses: Radjquit/btg_shared/.github/workflows/release.yml@main
+    with:
+      change: ${{ inputs.change }}
