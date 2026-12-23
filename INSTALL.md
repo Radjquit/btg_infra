@@ -6,7 +6,9 @@ How it works:
 
 - Each application repository publishes its image to `ghcr.io/radjquit/btg/<image>`, tagged with the full commit SHA.
 - `versions.env` in this repository records which SHA of each image gets deployed: `BACK_SHA`, `FRONT_SHA`, `INFRA_SHA`.
-- New SHAs arrive as bump PRs on `bump/btg_back` and `bump/nginx`. Nothing is deployed until you run the **Deploy** workflow by hand.
+- New SHAs arrive as bump PRs on `bump/btg_back`, `bump/btg_front` and `bump/nginx`. Nothing is deployed until you run the **Deploy** workflow by hand.
+
+[PIPELINES.md](PIPELINES.md) describes the pipelines and what starts them.
 
 ## 1. Prepare the VPS
 
@@ -203,7 +205,7 @@ The bump PRs into btg_infra are opened by a GitHub App, not by a personal token.
 5. On the app page, note the **Client ID**, then **Generate a private key**. A `.pem` file is downloaded.
 6. Click **Install App**, choose **Only select repositories**, and select **btg_infra** only.
 
-Store the Client ID as `BUMP_APP_CLIENT_ID` and the content of the `.pem` file as `BUMP_APP_PRIVATE_KEY`, in both repositories (see section 4). Delete the local `.pem` afterwards.
+Store the Client ID as `BUMP_APP_CLIENT_ID` and the content of the `.pem` file as `BUMP_APP_PRIVATE_KEY`, in the three repositories (see section 4). Delete the local `.pem` afterwards.
 
 ## 4. Repository secrets
 
@@ -220,12 +222,15 @@ Add these under Settings → Secrets and variables → Actions → **Secrets**.
 | btg_infra | `BUMP_APP_PRIVATE_KEY` | GitHub App private key (section 3) | `pipeline.yml` |
 | btg_back | `BUMP_APP_CLIENT_ID` | Same GitHub App Client ID | `pipeline.yml` |
 | btg_back | `BUMP_APP_PRIVATE_KEY` | Same GitHub App private key | `pipeline.yml` |
+| btg_front | `BUMP_APP_CLIENT_ID` | Same GitHub App Client ID | `pipeline.yml` |
+| btg_front | `BUMP_APP_PRIVATE_KEY` | Same GitHub App private key | `pipeline.yml` |
 
 Add this under Settings → Secrets and variables → Actions → **Variables**:
 
 | Repository | Variable | Content | Used by |
 |---|---|---|---|
 | btg_back | `PACKAGE_ADDRESS` | Already set | `pipeline.yml` |
+| btg_front | `PACKAGE_ADDRESS` | Already set | `pipeline.yml` |
 
 ## 5. SonarQube Cloud
 
@@ -238,11 +243,11 @@ There is no token to store: each run signs in through GitHub and gets a token th
 
 In btg_infra, the analysis runs on every PR and every push to `main`, except when only `versions.env` changes (SHA bumps).
 
-## 6. How a release works
+## 6. How a deployment works
 
-1. Merging to `main` in btg_back builds the image `ghcr.io/radjquit/btg/btg_back:<full SHA>`, then opens (or replaces) a PR in btg_infra on `bump/btg_back` that sets `BACK_SHA`.
+1. Merging to `main` in btg_back or btg_front builds the image `ghcr.io/radjquit/btg/<repository>:<full SHA>`, then opens (or replaces) a PR in btg_infra on `bump/<repository>` that sets `BACK_SHA` or `FRONT_SHA`.
 2. Merging a change to `dockerfile` in btg_infra builds `btg_nginx:<full SHA>`, then opens (or replaces) a PR on `bump/nginx` that sets `INFRA_SHA`.
-3. Merge the bump PRs you want to release. Merging alone does not deploy.
+3. Merge the bump PRs you want to deploy. Merging alone does not deploy.
 4. In btg_infra, go to Actions → **Deploy** → **Run workflow** on `main`. The workflow copies `compose.yaml`, `versions.env`, `deploy.sh` and `nginx/default.conf` to `/opt/btg` and runs `deploy.sh`. The script pulls the images, runs `docker compose up -d` and waits until the back and the front are healthy, then checks the Nginx config with `nginx -t` and reloads Nginx. Any error fails the run. There is no automatic rollback.
 
 ### Manual commands on the VPS
@@ -262,7 +267,7 @@ Add `--dry-run` to any of them to see what it would do, without changing anythin
 ## 7. First deployment checklist
 
 - [ ] Sections 1 to 5 are done.
-- [ ] `versions.env` on `main` no longer holds placeholder SHAs (`0000…`). Merge the first `bump/btg_back` and `bump/nginx` PRs first. `FRONT_SHA` stays `latest` until btg_front publishes SHA tags.
+- [ ] `versions.env` on `main` no longer holds placeholder SHAs (`0000…`). Merge the first bump PR of each image first.
 - [ ] The certificates are in `/etc/nginx/certificates`, and user 101 can read the key (section 1.3).
 - [ ] The Nginx log folder belongs to user 101, and the logrotate configuration is installed (section 1.4).
 - [ ] Run **Deploy**, then check `docker compose --env-file versions.env ps` in `/opt/btg`.

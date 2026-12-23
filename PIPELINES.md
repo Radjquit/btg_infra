@@ -1,0 +1,94 @@
+# Pipelines
+
+This page explains what runs in each repository, what starts it, and how a commit reaches the VPS. To prepare the VPS, the secrets and SonarQube Cloud, see [INSTALL.md](INSTALL.md).
+
+## Repositories
+
+| Repository | Role | Workflows |
+|---|---|---|
+| `btg_shared` | Holds the CI jobs | Reusable workflows in `.github/workflows`, and the steps they use in `ci` |
+| `btg_back` | Application | `pipeline.yml` |
+| `btg_front` | Application | `pipeline.yml` |
+| `btg_infra` | Nginx image, deployed versions and deployment | `pipeline.yml`, `release.yml`, `deploy.yml` |
+
+A `pipeline.yml` only says which jobs run, in which order and when. To change what a job does, change it in `btg_shared`.
+
+The jobs are called at `@main`: a change merged in `btg_shared` applies to the next run of the three other repositories. Keep such a change compatible with the pipelines that already call the job. For example, a job that needs a new permission fails until every caller grants it.
+
+## btg_back and btg_front
+
+The two pipelines are the same, with Java jobs for the back and Node jobs for the front.
+
+| Started by | What runs |
+|---|---|
+| Pull request | Tests, lint, Sonar and image scan, in parallel. If they all pass, the image is published with the tag `pr-<number>`, and its tags are posted as a comment. |
+| Push to `main` | The same jobs. The image is published with the full commit SHA as a tag, and a bump pull request is opened in `btg_infra`. |
+| `v*` tag | The same jobs without Sonar. The image is published with the version as a tag. No bump pull request. |
+
+The Java and Node versions used by the tests are read from the `FROM` lines of the `Dockerfile`.
+
+## btg_infra
+
+### Pipeline
+
+| Started by | What runs |
+|---|---|
+| Pull request that changes the `dockerfile` | Sonar, then the Nginx image is built and scanned, but not published. |
+| Pull request that only changes `versions.env` | Only "CI result". |
+| Any other pull request | Sonar. |
+| Push to `main` that changes the `dockerfile` | Sonar, then the Nginx image is built, scanned and published with the full commit SHA as its tag. A bump pull request is opened. |
+| Push to `main` that only changes `versions.env` | Nothing. |
+| Any other push to `main` | Sonar. |
+
+The build only runs when the `dockerfile` changes, so that is also when the image gets new security updates.
+
+### Release
+
+Started by hand: Actions → **Release** → **Run workflow** on `main`, with the type of change (patch, minor or major). It creates the next `vX.Y.Z` tag and a GitHub Release that lists the merged pull requests. The first version is `v1.0.0`.
+
+A release gives a name to the state of the whole repository, including the SHAs in `versions.env`. It deploys nothing, and the Nginx image keeps its SHA tag.
+
+### Deploy
+
+Started by hand: Actions → **Deploy** → **Run workflow** on `main`. It deploys the SHAs written in `versions.env`. See [INSTALL.md, section 6](INSTALL.md#6-how-a-deployment-works).
+
+## How a SHA reaches the VPS
+
+```mermaid
+flowchart TD
+  back[Merge to main in btg_back] --> backImage[btg_back image, tagged with the commit SHA]
+  front[Merge to main in btg_front] --> frontImage[btg_front image, tagged with the commit SHA]
+  nginx[Merge of a dockerfile change in btg_infra] --> nginxImage[btg_nginx image, tagged with the commit SHA]
+  backImage --> bump[Bump pull request in btg_infra]
+  frontImage --> bump
+  nginxImage --> bump
+  bump -- merged by hand --> versions[versions.env on main]
+  versions -- Deploy, run by hand --> vps[VPS]
+```
+
+| Image | Variable in `versions.env` | Bump branch |
+|---|---|---|
+| `btg_back` | `BACK_SHA` | `bump/btg_back` |
+| `btg_front` | `FRONT_SHA` | `bump/btg_front` |
+| `btg_nginx` | `INFRA_SHA` | `bump/nginx` |
+
+- The SHA is the one of the commit on `main` that built the image. To know what is in a deployed image, look up that commit in its repository.
+- Each image has at most one open bump pull request. A new one replaces it.
+- Merging a bump pull request deploys nothing.
+
+## Image scan
+
+The rule is the same for the three images: the scan fails on **critical and high** vulnerabilities that have a fix.
+
+The last stage of each Dockerfile is named `final`. It installs the latest Alpine security updates, and the pipeline always rebuilds it instead of reusing its cache. A new Dockerfile needs a stage with that name too.
+
+## The "CI result" check
+
+It runs at the end of every pull request pipeline, and fails if a job failed, was cancelled, or was skipped when the change needed it. Require this check on `main`, rather than the jobs themselves: in `btg_infra`, some jobs don't run on every pull request.
+
+## Dependabot
+
+Every week, Dependabot looks for updates of the GitHub Actions and the base images, and opens pull requests. In `btg_back` and `btg_front`, it doesn't propose new major versions of Java, Maven or Node.
+
+- In `btg_infra`, merging an update of the Nginx base image changes the `dockerfile`, so it publishes a new image and opens a bump pull request.
+- In `btg_shared`, it updates the GitHub Actions used by the jobs.
