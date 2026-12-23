@@ -88,7 +88,7 @@ It runs at the end of every pull request pipeline, and fails if a job failed, wa
 
 ## Dependabot
 
-Every week, Dependabot looks for updates of the GitHub Actions and the base images, and opens pull requests. In `btg_back` and `btg_front`, it doesn't propose new major versions of Java, Maven or Node.
+Every week, Dependabot looks for updates of the GitHub Actions and the base images, and opens pull requests. It also proposes new major versions, including those of Java, Maven, Node and Nginx. Read their release notes before merging: passing checks don't prove that the app supports them.
 
 - In `btg_infra`, merging an update of the Nginx base image changes the `dockerfile`, so it publishes a new image and opens a bump pull request.
 - In `btg_shared`, it updates the GitHub Actions used by the jobs.
