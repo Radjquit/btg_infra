@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # Nginx base image. Merging an update builds the image and opens a bump PR.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
