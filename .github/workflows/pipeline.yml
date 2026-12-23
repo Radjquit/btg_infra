@@ -1,0 +1,71 @@
+# Orchestrates the jobs. The jobs themselves are in btg_shared.
+#
+# Sonar quality gate on every PR and every push to main, except when only
+# versions.env changes (SHA bumps). On a push to main that changes the
+# dockerfile, it then builds, scans and pushes the Nginx image
+# and proposes the new INFRA_SHA through a bump PR on branch bump/nginx.
+name: Sonar and Nginx image
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - versions.env
+  pull_request:
+    paths-ignore:
+      - versions.env
+
+# A new push to a PR cancels its run still in progress; runs on main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  sonar:
+    name: Sonar
+    permissions:
+      contents: read
+    uses: Radjquit/btg_shared/.github/workflows/sonar.yml@main
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  changes:
+    name: Changes
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+    uses: Radjquit/btg_shared/.github/workflows/detect-changes.yml@main
+
+  # No image is pushed unless the quality gate passes.
+  image:
+    name: Nginx image
+    needs: [sonar, changes]
+    if: needs.changes.outputs.dockerfile == 'true'
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+      actions: read
+      pull-requests: write
+    uses: Radjquit/btg_shared/.github/workflows/docker-image.yml@main
+    with:
+      image: ghcr.io/radjquit/btg/btg_nginx
+      dockerfile: dockerfile
+      architectures: '["amd64"]'
+      # The image is only tagged with the full commit SHA, the value of INFRA_SHA.
+      tags: type=sha,format=long,prefix=
+
+  bump:
+    name: Bump INFRA_SHA through a PR on bump/nginx
+    needs: image
+    permissions: {}
+    uses: Radjquit/btg_shared/.github/workflows/bump-versions.yml@main
+    with:
+      variable: INFRA_SHA
+      sha: ${{ github.sha }}
+      branch: bump/nginx
+    secrets:
+      app-client-id: ${{ secrets.BUMP_APP_CLIENT_ID }}
+      app-private-key: ${{ secrets.BUMP_APP_PRIVATE_KEY }}

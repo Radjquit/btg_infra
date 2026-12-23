@@ -197,11 +197,11 @@ Add these under Settings → Secrets and variables → Actions → **Secrets**.
 | btg_infra | `VPS_PORT` | SSH port of the VPS (required: the Deploy workflow fails if it is not set) | `deploy.yml` |
 | btg_infra | `VPS_SSH_KEY` | Private key `btg_deploy` (section 2.1) | `deploy.yml` |
 | btg_infra | `VPS_KNOWN_HOSTS` | `ssh-keyscan` output line (section 2.2) | `deploy.yml` |
-| btg_infra | `BUMP_APP_CLIENT_ID` | GitHub App Client ID (section 3) | `nginx-image.yml` → `bump-versions.yml` |
-| btg_infra | `BUMP_APP_PRIVATE_KEY` | GitHub App private key (section 3) | `nginx-image.yml` → `bump-versions.yml` |
-| btg_infra | `SONAR_TOKEN` | SonarQube Cloud token (section 5) | `nginx-image.yml` |
-| btg_back | `BUMP_APP_CLIENT_ID` | Same GitHub App Client ID | `bump-infra.yml` → `bump-versions.yml` |
-| btg_back | `BUMP_APP_PRIVATE_KEY` | Same GitHub App private key | `bump-infra.yml` → `bump-versions.yml` |
+| btg_infra | `BUMP_APP_CLIENT_ID` | GitHub App Client ID (section 3) | `pipeline.yml` |
+| btg_infra | `BUMP_APP_PRIVATE_KEY` | GitHub App private key (section 3) | `pipeline.yml` |
+| btg_infra | `SONAR_TOKEN` | SonarQube Cloud token (section 5) | `pipeline.yml` |
+| btg_back | `BUMP_APP_CLIENT_ID` | Same GitHub App Client ID | `pipeline.yml` |
+| btg_back | `BUMP_APP_PRIVATE_KEY` | Same GitHub App private key | `pipeline.yml` |
 | btg_back | `SONAR_TOKEN` | Already set | `pipeline.yml` |
 
 Add this under Settings → Secrets and variables → Actions → **Variables**:
@@ -212,7 +212,7 @@ Add this under Settings → Secrets and variables → Actions → **Variables**:
 
 ## 5. SonarQube Cloud for btg_infra
 
-btg_infra is analysed by the `sonar` job of `nginx-image.yml`. It uses organization `radjquit` and project key `Radjquit_btg_docker_nginx`, set in `sonar-project.properties`.
+btg_infra is analysed by the `sonar` job of `pipeline.yml`. It uses organization `radjquit` and project key `Radjquit_btg_docker_nginx`, set in `sonar-project.properties`.
 
 1. In SonarQube Cloud, open the project → Administration → **Analysis Method**, and turn off **Automatic Analysis**. Otherwise the CI analysis is refused.
 2. Create a token (My Account → Security) and store it as the `SONAR_TOKEN` secret in btg_infra.
