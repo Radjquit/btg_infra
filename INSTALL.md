@@ -199,10 +199,8 @@ Add these under Settings → Secrets and variables → Actions → **Secrets**.
 | btg_infra | `VPS_KNOWN_HOSTS` | `ssh-keyscan` output line (section 2.2) | `deploy.yml` |
 | btg_infra | `BUMP_APP_CLIENT_ID` | GitHub App Client ID (section 3) | `pipeline.yml` |
 | btg_infra | `BUMP_APP_PRIVATE_KEY` | GitHub App private key (section 3) | `pipeline.yml` |
-| btg_infra | `SONAR_TOKEN` | SonarQube Cloud token (section 5) | `pipeline.yml` |
 | btg_back | `BUMP_APP_CLIENT_ID` | Same GitHub App Client ID | `pipeline.yml` |
 | btg_back | `BUMP_APP_PRIVATE_KEY` | Same GitHub App private key | `pipeline.yml` |
-| btg_back | `SONAR_TOKEN` | Already set | `pipeline.yml` |
 
 Add this under Settings → Secrets and variables → Actions → **Variables**:
 
@@ -210,14 +208,16 @@ Add this under Settings → Secrets and variables → Actions → **Variables**:
 |---|---|---|---|
 | btg_back | `PACKAGE_ADDRESS` | Already set | `pipeline.yml` |
 
-## 5. SonarQube Cloud for btg_infra
+## 5. SonarQube Cloud
 
-btg_infra is analysed by the `sonar` job of `pipeline.yml`. It uses organization `radjquit` and project key `Radjquit_btg_docker_nginx`, set in `sonar-project.properties`.
+Each repository is analysed by the `sonar` job of its `pipeline.yml`. btg_infra uses organization `radjquit` and project key `Radjquit_btg_docker_nginx`, set in `sonar-project.properties`.
 
 1. In SonarQube Cloud, open the project → Administration → **Analysis Method**, and turn off **Automatic Analysis**. Otherwise the CI analysis is refused.
-2. Create a token (My Account → Security) and store it as the `SONAR_TOKEN` secret in btg_infra.
+2. In the `radjquit` organization, go to Administration → Organization settings → **Analysis**, and turn on **Enable secretless analysis for GitHub Actions**. It applies to every project linked to a GitHub repository.
 
-The analysis runs on every PR and every push to `main`, except when only `versions.env` changes (SHA bumps).
+There is no token to store: each run signs in through GitHub and gets a token that is valid for 30 minutes, for its own project only.
+
+In btg_infra, the analysis runs on every PR and every push to `main`, except when only `versions.env` changes (SHA bumps).
 
 ## 6. How a release works
 

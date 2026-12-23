@@ -27,9 +27,8 @@ jobs:
     name: Sonar
     permissions:
       contents: read
+      id-token: write
     uses: Radjquit/btg_shared/.github/workflows/sonar.yml@main
-    secrets:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   changes:
     name: Changes
