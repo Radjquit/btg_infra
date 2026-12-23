@@ -3,8 +3,9 @@
 #   changes -> sonar -> image (when the dockerfile changed) -> CI result
 #                                                           -> bump (main only)
 #
-# On a pull request, the Nginx image is built and scanned, but not pushed. On
-# main, it is also pushed, and the new INFRA_SHA is proposed through a bump PR on
+# On a pull request, the Nginx image is built and scanned, but not pushed. A
+# critical or high vulnerability that has a fix fails the scan. On main, the image
+# is also pushed, and the new INFRA_SHA is proposed through a bump PR on
 # branch bump/nginx. When only versions.env changes (SHA bumps), nothing runs on
 # main, and a pull request only gets the "CI result" check.
 name: Sonar and Nginx image
