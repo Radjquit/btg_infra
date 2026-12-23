@@ -2,8 +2,6 @@
 name: BeaTeaGether
 services:
   back_beeteagether:
-    ports:
-      - "8080"
     image: ghcr.io/radjquit/btg/btg_back:${BACK_SHA:?BACK_SHA is not set}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
@@ -14,8 +12,6 @@ services:
     restart: unless-stopped
 
   front_beeteagether:
-    ports:
-      - "4000"
     image: ghcr.io/radjquit/btg/btg_front:${FRONT_SHA:?FRONT_SHA is not set}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/health"]
