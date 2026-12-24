@@ -205,9 +205,20 @@ The bump PRs into btg_infra are opened by a GitHub App, not by a personal token.
 5. On the app page, note the **Client ID**, then **Generate a private key**. A `.pem` file is downloaded.
 6. Click **Install App**, choose **Only select repositories**, and select **btg_infra** only.
 
-Store the Client ID as `BUMP_APP_CLIENT_ID` and the content of the `.pem` file as `BUMP_APP_PRIVATE_KEY`, in the three repositories (see section 4). Delete the local `.pem` afterwards.
+Store the Client ID as `BUMP_APP_CLIENT_ID` and the content of the `.pem` file as `BUMP_APP_PRIVATE_KEY`, in the three repositories (see section 5). Delete the local `.pem` afterwards.
 
-## 4. Repository secrets
+## 4. Token for the board
+
+The Release workflow links the tickets to their version and cleans the board. The default token of a workflow can't access a board, so it needs a personal access token.
+
+1. Go to GitHub → Settings → Developer settings → Personal access tokens → **Tokens (classic)** → **Generate new token (classic)**.
+2. Give it a name (for example `btg-board`) and an expiration date.
+3. Select only the scopes **public_repo** (under **repo**) and **project**.
+4. Generate the token, and store it as `BOARD_TOKEN` in btg_infra (see section 5).
+
+This token can write to all your public repositories: store it nowhere else. When it expires, the Release workflow stops before releasing anything. Generate a new one and update `BOARD_TOKEN`.
+
+## 5. Repository secrets
 
 Add these under Settings → Secrets and variables → Actions → **Secrets**.
 
@@ -220,6 +231,7 @@ Add these under Settings → Secrets and variables → Actions → **Secrets**.
 | btg_infra | `VPS_KNOWN_HOSTS` | `ssh-keyscan` output line (section 2.2) | `deploy.yml` |
 | btg_infra | `BUMP_APP_CLIENT_ID` | GitHub App Client ID (section 3) | `pipeline.yml` |
 | btg_infra | `BUMP_APP_PRIVATE_KEY` | GitHub App private key (section 3) | `pipeline.yml` |
+| btg_infra | `BOARD_TOKEN` | Personal access token (section 4) | `release.yml` |
 | btg_back | `BUMP_APP_CLIENT_ID` | Same GitHub App Client ID | `pipeline.yml` |
 | btg_back | `BUMP_APP_PRIVATE_KEY` | Same GitHub App private key | `pipeline.yml` |
 | btg_front | `BUMP_APP_CLIENT_ID` | Same GitHub App Client ID | `pipeline.yml` |
@@ -232,7 +244,7 @@ Add this under Settings → Secrets and variables → Actions → **Variables**:
 | btg_back | `PACKAGE_ADDRESS` | Already set | `pipeline.yml` |
 | btg_front | `PACKAGE_ADDRESS` | Already set | `pipeline.yml` |
 
-## 5. SonarQube Cloud
+## 6. SonarQube Cloud
 
 Each repository is analysed by the `sonar` job of its `pipeline.yml`. btg_infra uses organization `radjquit` and project key `Radjquit_btg_docker_nginx`, set in `sonar-project.properties`.
 
@@ -243,7 +255,7 @@ There is no token to store: each run signs in through GitHub and gets a token th
 
 In btg_infra, the analysis runs on every PR and every push to `main`, except when only `versions.env` changes (SHA bumps).
 
-## 6. How a deployment works
+## 7. How a deployment works
 
 1. Merging to `main` in btg_back or btg_front builds the image `ghcr.io/radjquit/btg/<repository>:<full SHA>`, then opens (or replaces) a PR in btg_infra on `bump/<repository>` that sets `BACK_SHA` or `FRONT_SHA`.
 2. Merging a change to `dockerfile` in btg_infra builds `btg_nginx:<full SHA>`, then opens (or replaces) a PR on `bump/nginx` that sets `INFRA_SHA`.
@@ -264,9 +276,9 @@ Run these in `/opt/btg`, as a user who can use Docker (for example `deploy`). Th
 
 Add `--dry-run` to any of them to see what it would do, without changing anything.
 
-## 7. First deployment checklist
+## 8. First deployment checklist
 
-- [ ] Sections 1 to 5 are done.
+- [ ] Sections 1 to 6 are done.
 - [ ] `versions.env` on `main` no longer holds placeholder SHAs (`0000…`). Merge the first bump PR of each image first.
 - [ ] The certificates are in `/etc/nginx/certificates`, and user 101 can read the key (section 1.3).
 - [ ] The Nginx log folder belongs to user 101, and the logrotate configuration is installed (section 1.4).

@@ -1,5 +1,6 @@
 # Manual release of what is on main: creates the next vX.Y.Z tag and its GitHub
-# Release. It doesn't deploy anything. The job itself is in btg_shared.
+# Release, links the released tickets to it and cleans the board. It doesn't
+# deploy anything. The jobs themselves are in btg_shared.
 name: Release
 
 on:
@@ -26,3 +27,5 @@ jobs:
     uses: Radjquit/btg_shared/.github/workflows/release.yml@main
     with:
       change: ${{ inputs.change }}
+    secrets:
+      board-token: ${{ secrets.BOARD_TOKEN }}
