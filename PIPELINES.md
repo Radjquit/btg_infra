@@ -48,9 +48,23 @@ Started by hand: Actions → **Release** → **Run workflow** on `main`, with th
 
 A release gives a name to the state of the whole repository, including the SHAs in `versions.env`. It deploys nothing, and the Nginx image keeps its SHA tag.
 
+It also updates the [board](https://github.com/users/Radjquit/projects/4) and the tickets of the four repositories:
+
+1. The tickets of "Done (main merge)" that are in the release are linked to a milestone named after the version, in their own repository.
+2. The cards of "Previous Release" are archived. To see or restore them, open the menu of the board → **Archived items**.
+3. The released tickets move to "Previous Release", and are listed in the GitHub Release.
+
+A ticket is in the release when the code of its pull requests is: for `btg_back` and `btg_front`, the commit must be included in `BACK_SHA` or `FRONT_SHA`, so merge the bump pull request first. The same goes for `INFRA_SHA` when the `dockerfile` changed. Otherwise the ticket waits in "Done (main merge)" for the next release.
+
+| Job | When it fails |
+|---|---|
+| Check the board | Nothing is released. The usual causes are an expired `BOARD_TOKEN` (see [INSTALL.md, section 4](INSTALL.md#4-token-for-the-board)) or a renamed column. The column names are in `ci/release-board/release-board.mjs` of `btg_shared`. |
+| Create the release | The board is not changed. |
+| Update the board | The release exists, but the board is not up to date. Fix the cause, then use **Re-run failed jobs**. |
+
 ### Deploy
 
-Started by hand: Actions → **Deploy** → **Run workflow** on `main`. It deploys the SHAs written in `versions.env`. See [INSTALL.md, section 6](INSTALL.md#6-how-a-deployment-works).
+Started by hand: Actions → **Deploy** → **Run workflow** on `main`. It deploys the SHAs written in `versions.env`. See [INSTALL.md, section 7](INSTALL.md#7-how-a-deployment-works).
 
 ## How a SHA reaches the VPS
 
