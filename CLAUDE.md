@@ -1,6 +1,6 @@
 # btg_infra
 
-The Nginx image, the deployed versions and the deployment of BeeTeaGether to the VPS. It also holds the documentation about several repositories.
+The Nginx image, the deployed versions and the deployment of BTG to the VPS. It also holds the documentation about several repositories.
 
 The shared rules and the workflow are in `btg_shared/CLAUDE.md`, next to this repository. Read the `infra` skill (`.claude/skills/infra/SKILL.md`) before changing anything here, and the `pipeline` skill of `btg_shared` for the workflows.
 

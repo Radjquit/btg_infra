@@ -1,6 +1,6 @@
 ---
 name: infra
-description: Rules for changing the BeeTeaGether infrastructure - Docker Compose, Nginx, the Nginx image, deploy.sh and versions.env in btg_infra. Use for anything that runs on or reaches the VPS.
+description: Rules for changing the BTG infrastructure - Docker Compose, Nginx, the Nginx image, deploy.sh and versions.env in btg_infra. Use for anything that runs on or reaches the VPS.
 ---
 
 # Change the infrastructure

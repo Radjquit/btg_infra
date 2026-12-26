@@ -1,6 +1,6 @@
 # btg_infra
 
-The Nginx image, the deployed versions and the deployment of BeeTeaGether to the VPS.
+The Nginx image, the deployed versions and the deployment of BTG to the VPS.
 
 ## Documentation
 
