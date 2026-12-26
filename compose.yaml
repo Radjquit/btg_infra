@@ -29,7 +29,7 @@ services:
     volumes:
       - /etc/nginx/certificates:/certificates:ro
       - ./nginx:/etc/nginx/conf.d:ro
-      # Log files on the VPS, rotated by logrotate (see INSTALL.md, section 1.4).
+      # Log files on the VPS, rotated by logrotate (see docs/INSTALL.md, section 1.4).
       - /var/log/btg/nginx:/var/log/nginx
     # Docker's own copy of the logs, read by "docker compose logs nginx".
     logging:
