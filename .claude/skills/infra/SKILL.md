@@ -18,7 +18,7 @@ Read `docs/INSTALL.md` for the VPS and the deployment, and `docs/PIPELINES.md` f
 - `versions.env` is changed by the bump pull requests, not by hand.
 - Only Nginx publishes ports. The back and the front stay reachable only inside the Docker network.
 - Containers don't run as root. Nginx runs as user 101, which must be able to read the TLS key and write the logs.
-- Each service has a health check: the deployment waits for the back and the front to be healthy.
+- The back and the front have a health check. Nginx starts only when both are healthy, and the deployment fails if they aren't in time.
 - `nginx/default.conf` is mounted, not copied in the image: a change there needs a deployment, not a new image.
 - Any change to the `dockerfile`, even a comment, builds and publishes a new Nginx image when it is merged.
 - Never commit a certificate, a key or a password.
@@ -31,4 +31,4 @@ bash -n deploy.sh
 ./deploy.sh --dry-run
 ```
 
-Nginx itself checks its configuration during the deployment (`nginx -t`) and keeps the old one if the new one is wrong.
+None of this checks `nginx/default.conf`. The deployment does (`nginx -t`), but only once the file is on the VPS: if it is wrong, the running Nginx keeps its old configuration, but can't restart. Review each change to that file with care, and tell the developer that it wasn't tested.
