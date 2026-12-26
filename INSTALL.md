@@ -6,7 +6,7 @@ How it works:
 
 - Each application repository publishes its image to `ghcr.io/radjquit/btg/<image>`, tagged with the full commit SHA.
 - `versions.env` in this repository records which SHA of each image gets deployed: `BACK_SHA`, `FRONT_SHA`, `INFRA_SHA`.
-- New SHAs arrive as bump PRs on `bump/btg_back`, `bump/btg_front` and `bump/nginx`. Nothing is deployed until you run the **Deploy** workflow by hand.
+- New SHAs arrive as bump PRs on `bump/btg_back`, `bump/btg_front` and `bump/nginx`. Nothing is deployed until you release a version and deploy its tag.
 
 [PIPELINES.md](PIPELINES.md) describes the pipelines and what starts them.
 
@@ -196,7 +196,7 @@ The host key changes when the VPS is reinstalled or its SSH host keys are regene
 
 ## 3. GitHub App for the bump PRs
 
-The bump PRs into btg_infra are opened by a GitHub App, not by a personal token.
+The bump PRs into btg_infra are opened by a GitHub App, not by a personal token. The Release workflow uses the same app to create the version tags.
 
 1. Go to GitHub → Settings → Developer settings → GitHub Apps → **New GitHub App**.
 2. Give it a name (for example `btg-bump`) and any homepage URL. Under **Webhook**, untick **Active**.
@@ -206,6 +206,18 @@ The bump PRs into btg_infra are opened by a GitHub App, not by a personal token.
 6. Click **Install App**, choose **Only select repositories**, and select **btg_infra** only.
 
 Store the Client ID as `BUMP_APP_CLIENT_ID` and the content of the `.pem` file as `BUMP_APP_PRIVATE_KEY`, in the three repositories (see section 5). Delete the local `.pem` afterwards.
+
+### 3.1 Protect the version tags
+
+A tag that starts with `v` must only come from the Release workflow. A tag ruleset blocks these tags for everyone, administrators included, and lets the app through:
+
+1. In btg_infra, go to Settings → Rules → **Rulesets** → **New ruleset** → **New tag ruleset**.
+2. Name it `Version tags`, and set **Enforcement status** to **Active**.
+3. Under **Bypass list**, add only the GitHub App (for example `btg-bump`), with **Always allow**.
+4. Under **Target tags**, choose **Add target** → **Include by pattern**, and enter `v*`.
+5. Select **Restrict creations**, **Restrict updates** and **Restrict deletions**, then create the ruleset.
+
+Tags that don't start with `v` can still be created by hand.
 
 ## 4. Token for the board
 
@@ -218,19 +230,32 @@ The Release workflow links the tickets to their version and cleans the board. Th
 
 This token can write to all your public repositories: store it nowhere else. When it expires, the Release workflow stops before releasing anything. Generate a new one and update `BOARD_TOKEN`.
 
-## 5. Repository secrets
+## 5. Secrets
+
+### 5.1 The `production` environment
+
+The VPS secrets are stored in a GitHub environment, so that only a job that uses it, in a run on `main`, can read them:
+
+1. In btg_infra, go to Settings → **Environments** → **New environment**, and name it `production`.
+2. Under **Deployment branches and tags**, choose **Selected branches and tags**, then add a rule for the **branch** `main`. Add no tag: the Deploy workflow always runs from `main`, even when it deploys a tag.
+3. Under **Environment secrets**, add the secrets below. Don't store them as repository secrets too: every branch can read those.
+
+| Secret | Content | Used by |
+|---|---|---|
+| `VPS_HOST` | VPS host name or IP | `deploy.yml` |
+| `VPS_USER` | `deploy` | `deploy.yml` |
+| `VPS_PORT` | SSH port of the VPS (required: the Deploy workflow fails if it is not set) | `deploy.yml` |
+| `VPS_SSH_KEY` | Private key `btg_deploy` (section 2.1) | `deploy.yml` |
+| `VPS_KNOWN_HOSTS` | `ssh-keyscan` output line (section 2.2) | `deploy.yml` |
+
+### 5.2 Repository secrets and variables
 
 Add these under Settings → Secrets and variables → Actions → **Secrets**.
 
 | Repository | Secret | Content | Used by |
 |---|---|---|---|
-| btg_infra | `VPS_HOST` | VPS host name or IP | `deploy.yml` |
-| btg_infra | `VPS_USER` | `deploy` | `deploy.yml` |
-| btg_infra | `VPS_PORT` | SSH port of the VPS (required: the Deploy workflow fails if it is not set) | `deploy.yml` |
-| btg_infra | `VPS_SSH_KEY` | Private key `btg_deploy` (section 2.1) | `deploy.yml` |
-| btg_infra | `VPS_KNOWN_HOSTS` | `ssh-keyscan` output line (section 2.2) | `deploy.yml` |
-| btg_infra | `BUMP_APP_CLIENT_ID` | GitHub App Client ID (section 3) | `pipeline.yml` |
-| btg_infra | `BUMP_APP_PRIVATE_KEY` | GitHub App private key (section 3) | `pipeline.yml` |
+| btg_infra | `BUMP_APP_CLIENT_ID` | GitHub App Client ID (section 3) | `pipeline.yml`, `release.yml` |
+| btg_infra | `BUMP_APP_PRIVATE_KEY` | GitHub App private key (section 3) | `pipeline.yml`, `release.yml` |
 | btg_infra | `BOARD_TOKEN` | Personal access token (section 4) | `release.yml` |
 | btg_back | `BUMP_APP_CLIENT_ID` | Same GitHub App Client ID | `pipeline.yml` |
 | btg_back | `BUMP_APP_PRIVATE_KEY` | Same GitHub App private key | `pipeline.yml` |
@@ -260,7 +285,18 @@ In btg_infra, the analysis runs on every PR and every push to `main`, except whe
 1. Merging to `main` in btg_back or btg_front builds the image `ghcr.io/radjquit/btg/<repository>:<full SHA>`, then opens (or replaces) a PR in btg_infra on `bump/<repository>` that sets `BACK_SHA` or `FRONT_SHA`.
 2. Merging a change to `dockerfile` in btg_infra builds `btg_nginx:<full SHA>`, then opens (or replaces) a PR on `bump/nginx` that sets `INFRA_SHA`.
 3. Merge the bump PRs you want to deploy. Merging alone does not deploy.
-4. In btg_infra, go to Actions → **Deploy** → **Run workflow** on `main`. The workflow copies `compose.yaml`, `versions.env`, `deploy.sh` and `nginx/default.conf` to `/opt/btg` and runs `deploy.sh`. The script pulls the images, runs `docker compose up -d` and waits until the back and the front are healthy, then checks the Nginx config with `nginx -t` and reloads Nginx. Any error fails the run. There is no automatic rollback.
+4. In btg_infra, go to Actions → **Release** → **Run workflow** on `main`. It creates the version tag. Tick **Deploy this version once it is released** to deploy it right after.
+5. To deploy a version later, go to Actions → **Deploy** → **Run workflow**, keep `main` in **Use workflow from**, and enter the version, for example `v1.1.0`.
+
+The Deploy workflow copies the `compose.yaml`, `versions.env`, `deploy.sh` and `nginx/default.conf` of that version to `/opt/btg` and runs `deploy.sh`. The script pulls the images, runs `docker compose up -d` and waits until the back and the front are healthy, then checks the Nginx config with `nginx -t` and reloads Nginx. Any error fails the run. There is no automatic rollback.
+
+### Go back to a previous version
+
+Run **Deploy** with the previous version, for example `v1.0.2`. The versions are listed in the [releases](https://github.com/Radjquit/btg_infra/releases). No pull request is needed.
+
+- The four files copied to the VPS and the three images go back to what they were in that version.
+- `main` doesn't change. Fix the problem there, then release a new version: the next release contains everything that is on `main`.
+- Don't go back to `v1.0.0`: it publishes the back and front ports on the VPS (#40).
 
 ### Manual commands on the VPS
 
@@ -282,4 +318,4 @@ Add `--dry-run` to any of them to see what it would do, without changing anythin
 - [ ] `versions.env` on `main` no longer holds placeholder SHAs (`0000…`). Merge the first bump PR of each image first.
 - [ ] The certificates are in `/etc/nginx/certificates`, and user 101 can read the key (section 1.3).
 - [ ] The Nginx log folder belongs to user 101, and the logrotate configuration is installed (section 1.4).
-- [ ] Run **Deploy**, then check `docker compose --env-file versions.env ps` in `/opt/btg`.
+- [ ] Run **Release** with the deployment box ticked, then check `docker compose --env-file versions.env ps` in `/opt/btg`.

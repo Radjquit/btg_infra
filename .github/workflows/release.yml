@@ -1,6 +1,7 @@
 # Manual release of what is on main: creates the next vX.Y.Z tag and its GitHub
-# Release, links the released tickets to it and cleans the board. It doesn't
-# deploy anything. The jobs themselves are in btg_shared.
+# Release, links the released tickets to it and cleans the board. When "deploy"
+# is ticked, it then starts the Deploy workflow for that version. The release
+# jobs themselves are in btg_shared.
 name: Release
 
 on:
@@ -15,6 +16,11 @@ on:
           - patch
           - minor
           - major
+      deploy:
+        description: Deploy this version once it is released
+        required: true
+        default: false
+        type: boolean
 
 permissions: {}
 
@@ -28,4 +34,22 @@ jobs:
     with:
       change: ${{ inputs.change }}
     secrets:
+      app-client-id: ${{ secrets.BUMP_APP_CLIENT_ID }}
+      app-private-key: ${{ secrets.BUMP_APP_PRIVATE_KEY }}
       board-token: ${{ secrets.BOARD_TOKEN }}
+
+  # The deployment is a separate run of deploy.yml, the same as a manual one.
+  deploy:
+    name: Start the deployment
+    needs: release
+    if: inputs.deploy
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # to start the Deploy workflow
+    steps:
+      - name: Start the Deploy workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: gh workflow run deploy.yml --ref main -f version="$VERSION"

@@ -44,9 +44,11 @@ The build only runs when the `dockerfile` changes, so that is also when the imag
 
 ### Release
 
-Started by hand: Actions → **Release** → **Run workflow** on `main`, with the type of change (patch, minor or major). It creates the next `vX.Y.Z` tag and a GitHub Release that lists the merged pull requests. The first version is `v1.0.0`.
+Started by hand: Actions → **Release** → **Run workflow** on `main`, with the type of change (patch, minor or major). Tick **Deploy this version once it is released** to deploy it too: the box is unticked by default. It creates the next `vX.Y.Z` tag and a GitHub Release that lists the merged pull requests. The first version is `v1.0.0`.
 
-A release gives a name to the state of the whole repository, including the SHAs in `versions.env`. It deploys nothing, and the Nginx image keeps its SHA tag.
+A release gives a name to the state of the whole repository, including the SHAs in `versions.env`. The Nginx image keeps its SHA tag.
+
+A tag that starts with `v` always comes from this workflow: a tag ruleset only lets the GitHub App it uses create, move or delete one (see [INSTALL.md, section 3.1](INSTALL.md#31-protect-the-version-tags)). Any other tag can be created by hand, but can't be deployed.
 
 It also updates the [board](https://github.com/users/Radjquit/projects/4) and the tickets of the four repositories:
 
@@ -60,11 +62,14 @@ A ticket is in the release when the code of its pull requests is: for `btg_back`
 |---|---|
 | Check the board | Nothing is released. The usual causes are an expired `BOARD_TOKEN` (see [INSTALL.md, section 4](INSTALL.md#4-token-for-the-board)) or a renamed column. The column names are in `ci/release-board/release-board.mjs` of `btg_shared`. |
 | Create the release | The board is not changed. |
-| Update the board | The release exists, but the board is not up to date. Fix the cause, then use **Re-run failed jobs**. |
+| Update the board | The release exists, but the board is not up to date, and the deployment is not started. Fix the cause, then use **Re-run failed jobs**: it also starts the deployment if the box was ticked. |
+| Start the deployment | The release is complete. Use **Re-run failed jobs**, or run Deploy by hand. |
 
 ### Deploy
 
-Started by hand: Actions → **Deploy** → **Run workflow** on `main`. It deploys the SHAs written in `versions.env`. See [INSTALL.md, section 7](INSTALL.md#7-how-a-deployment-works).
+Started by the Release workflow when its box is ticked, or by hand: Actions → **Deploy** → **Run workflow**, with the version to deploy, for example `v1.1.0`. Leave **Use workflow from** on `main`: it chooses the workflow file, not what is deployed.
+
+It deploys the files of that tag, with the SHAs written in its `versions.env`. Only an existing `vX.Y.Z` tag is accepted, so `main` can't be deployed. To go back to a previous version, deploy its tag. See [INSTALL.md, section 7](INSTALL.md#7-how-a-deployment-works).
 
 ## How a SHA reaches the VPS
 
@@ -77,7 +82,8 @@ flowchart TD
   frontImage --> bump
   nginxImage --> bump
   bump -- merged by hand --> versions[versions.env on main]
-  versions -- Deploy, run by hand --> vps[VPS]
+  versions -- Release, run by hand --> tag[vX.Y.Z tag]
+  tag -- Deploy, by hand or from Release --> vps[VPS]
 ```
 
 | Image | Variable in `versions.env` | Bump branch |

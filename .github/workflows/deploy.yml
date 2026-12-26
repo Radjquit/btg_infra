@@ -1,8 +1,16 @@
-# Manual deployment of what is on main to the VPS.
+# Deploys a released version to the VPS, from its vX.Y.Z tag. Run by hand, or
+# started by release.yml. The workflow itself always runs from main: the version
+# to deploy is the input, not the branch or tag chosen in "Use workflow from".
 name: Deploy
+run-name: Deploy ${{ inputs.version }}
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version to deploy, an existing tag such as v1.1.0
+        required: true
+        type: string
 
 # Never run two deployments at the same time.
 concurrency:
@@ -16,6 +24,8 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Holds the VPS_* secrets, and only accepts runs from main.
+    environment: production
     env:
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER }}
@@ -23,8 +33,17 @@ jobs:
       VPS_PORT: ${{ secrets.VPS_PORT }}
       TARGET_DIR: /opt/btg
     steps:
-      - name: Check out main
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$VERSION' is not a version such as v1.1.0"; exit 1; }
+
+      # Fails if the tag doesn't exist.
+      - name: Check out the version
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.version }}
 
       - name: Set up SSH key and known host
         env:
