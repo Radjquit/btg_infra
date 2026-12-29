@@ -22,10 +22,6 @@ The back can't tell if a header comes from Nginx or from the visitor. Nginx must
 
 ## What to know
 
-- The host name is always `radjquit.com`. If you open Swagger on `www.radjquit.com`, the browser should block "Try it out", because it calls another host.
+- The host name is always `radjquit.com`. If you open Swagger on `www.radjquit.com`, the browser should block "Try it out", because it calls another host. See [open Swagger in production](INSTALL.md#open-swagger-in-production)
 - With `X-Forwarded-Proto`, the back knows that the visitor uses HTTPS, and sends `Strict-Transport-Security`. Browsers then use only HTTPS on `radjquit.com` and all its subdomains for one year, so every subdomain needs a valid certificate.
 - The Docker health check calls the back directly, without these headers.
-
-## Check a change
-
-After the deployment, [open Swagger in production](INSTALL.md#open-swagger-in-production). The page must load the list of routes, and the server at the top must be `https://radjquit.com/api`.
