@@ -312,6 +312,10 @@ Run these in `/opt/btg`, as a user who can use Docker (for example `deploy`). Th
 
 Add `--dry-run` to any of them to see what it would do, without changing anything.
 
+### Open Swagger in production
+
+Open `https://radjquit.com/api/swagger-ui/index.html`. Authentication is needed.
+
 ## 8. First deployment checklist
 
 - [ ] Sections 1 to 6 are done.
