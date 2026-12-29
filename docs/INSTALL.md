@@ -314,11 +314,7 @@ Add `--dry-run` to any of them to see what it would do, without changing anythin
 
 ### Open Swagger in production
 
-Open `https://radjquit.com/api/swagger-ui/index.html`. The user is `user`. The back generates a new password at each start and prints it in its logs. To read the current one, run this in `/opt/btg`:
-
-```bash
-docker compose --env-file versions.env logs --no-log-prefix back_beeteagether | grep "Using generated security password" | tail -n 1
-```
+Open `https://radjquit.com/api/swagger-ui/index.html`. Authentication is needed.
 
 ## 8. First deployment checklist
 
