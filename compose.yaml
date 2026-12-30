@@ -5,6 +5,7 @@ services:
     image: ghcr.io/radjquit/btg/btg_back:${BACK_SHA:?BACK_SHA is not set}
     environment:
       LOGGING_FILE_NAME: /var/log/btg/back/back.log
+      LOGGING_LEVEL_ROOT: ${BACK_LOG_LEVEL:-info}
     volumes:
       # Log files on the VPS, rotated by the back.
       - /var/log/btg/back:/var/log/btg/back
@@ -26,6 +27,7 @@ services:
     image: ghcr.io/radjquit/btg/btg_front:${FRONT_SHA:?FRONT_SHA is not set}
     environment:
       LOG_FILE: /var/log/btg/front/front.log
+      LOG_LEVEL: ${FRONT_LOG_LEVEL:-info}
     volumes:
       # Log files on the VPS, rotated by the front.
       - /var/log/btg/front:/var/log/btg/front

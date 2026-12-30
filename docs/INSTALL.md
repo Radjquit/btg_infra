@@ -161,6 +161,21 @@ The front uses the same names, with `front` instead of `back`. Its folder also c
 
 As for Nginx, `docker compose --env-file versions.env logs` shows the most recent logs.
 
+#### Change the log level for a while
+
+The back and the front write the messages of level `info` and above. To see more, or less, choose `debug`, `info`, `warn` or `error` in `/opt/btg`, without a new release:
+
+```bash
+BACK_LOG_LEVEL=debug ./deploy.sh start    # the back
+FRONT_LOG_LEVEL=debug ./deploy.sh start   # the front
+```
+
+To change both, write the two variables on the same line. To go back to `info`, run `./deploy.sh start` without them. The next deployment does it too.
+
+- Each change recreates the container: the application is unavailable for a few seconds, and Docker's copy of its logs is lost. The log files are kept.
+- Don't leave `debug` on. It writes much more, and can include details of the requests, which every user of the VPS can read.
+- With an unknown level, the back doesn't start. The front uses `info`.
+
 ## 2. SSH access for the Deploy workflow
 
 ### 2.1 Key pair
