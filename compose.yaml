@@ -3,6 +3,17 @@ name: BeaTeaGether
 services:
   back_beeteagether:
     image: ghcr.io/radjquit/btg/btg_back:${BACK_SHA:?BACK_SHA is not set}
+    environment:
+      LOGGING_FILE_NAME: /var/log/btg/back/back.log
+    volumes:
+      # Log files on the VPS, rotated by the back.
+      - /var/log/btg/back:/var/log/btg/back
+    # Docker's own copy of the logs, read by "docker compose logs".
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
       start_period: 20s
@@ -13,6 +24,17 @@ services:
 
   front_beeteagether:
     image: ghcr.io/radjquit/btg/btg_front:${FRONT_SHA:?FRONT_SHA is not set}
+    environment:
+      LOG_FILE: /var/log/btg/front/front.log
+    volumes:
+      # Log files on the VPS, rotated by the front.
+      - /var/log/btg/front:/var/log/btg/front
+    # Docker's own copy of the logs, read by "docker compose logs".
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/health"]
       start_period: 10s
@@ -29,7 +51,7 @@ services:
     volumes:
       - /etc/nginx/certificates:/certificates:ro
       - ./nginx:/etc/nginx/conf.d:ro
-      # Log files on the VPS, rotated by logrotate (see docs/INSTALL.md, section 1.4).
+      # Log files on the VPS, rotated by logrotate.
       - /var/log/btg/nginx:/var/log/nginx
     # Docker's own copy of the logs, read by "docker compose logs nginx".
     logging:

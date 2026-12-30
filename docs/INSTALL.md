@@ -110,10 +110,10 @@ logrotate runs by itself every day. On a system with systemd, `systemctl list-ti
 #### Read the logs
 
 ```bash
-sudo tail -f /var/log/btg/nginx/access.log    # today, live
-sudo less /var/log/btg/nginx/access.log.1     # previous file, not compressed yet
-sudo zless /var/log/btg/nginx/access.log.2.gz # older files, compressed
-sudo sh -c 'zgrep " 500 " /var/log/btg/nginx/access.log*' # search in all files, compressed or not
+tail -f /var/log/btg/nginx/access.log         # today, live
+less /var/log/btg/nginx/access.log.1          # previous file, not compressed yet
+zless /var/log/btg/nginx/access.log.2.gz      # older files, compressed
+zgrep " 500 " /var/log/btg/nginx/access.log*  # search in all files, compressed or not
 ```
 
 The most recent logs are also available from Docker, in `/opt/btg`. Docker keeps its own copy, limited to 3 files of 10 MB and lost when the container is recreated:
@@ -121,6 +121,45 @@ The most recent logs are also available from Docker, in `/opt/btg`. Docker keeps
 ```bash
 docker compose --env-file versions.env logs nginx
 ```
+
+### 1.5 Back and front logs
+
+The back and the front write their logs to `/var/log/btg/back` and `/var/log/btg/front` on the VPS. Each application starts a new file every day, compresses the older ones and keeps 10 days: logrotate isn't used here. The days change at midnight UTC.
+
+#### Create the log folders
+
+Do this once, by hand, on the VPS, before you deploy a version that writes these files:
+
+```bash
+sudo mkdir -p /var/log/btg/back /var/log/btg/front
+sudo chown -R 10001:10001 /var/log/btg/back
+sudo chown -R 1000:1000 /var/log/btg/front
+sudo chmod 755 /var/log/btg/back /var/log/btg/front
+```
+
+Users 10001 and 1000 are the ones that run the back and the front in their containers. As for Nginx, only they can write the logs, and every user of the VPS can read them.
+
+#### Check the log files
+
+After the deployment, `back.log` and `front.log` must exist and contain the start of each application:
+
+```bash
+head /var/log/btg/back/back.log /var/log/btg/front/front.log
+```
+
+If a folder is missing or not writable, the application still starts, but only logs to the console. Create the folders as above, then run `./deploy.sh restart` in `/opt/btg`.
+
+#### Read the log files
+
+```bash
+tail -f /var/log/btg/back/back.log                 # today, live
+zless /var/log/btg/back/back.log.2026-12-29.0.gz   # an older day, compressed
+zgrep "ERROR" /var/log/btg/back/back.log*          # search in all files, compressed or not
+```
+
+The front uses the same names, with `front` instead of `back`. Its folder also contains `front.log.txt`, the list of old files that it uses to delete them: don't remove it. The back also starts a new file when the current one reaches 10 MB: the number before `.gz` then goes up.
+
+As for Nginx, `docker compose --env-file versions.env logs` shows the most recent logs.
 
 ## 2. SSH access for the Deploy workflow
 
@@ -308,7 +347,7 @@ Run these in `/opt/btg`, as a user who can use Docker (for example `deploy`). Th
 | `./deploy.sh stop` | Stops everything. The site stays offline until the next start, even after a VPS reboot. |
 | `./deploy.sh start` | Starts the versions listed in `versions.env`, without looking for newer images. Fails if the back or the front isn't healthy in time. |
 | `./deploy.sh restart` | Runs `stop`, then `start`. The site is offline for a moment. |
-| `./deploy.sh down` | Stops everything and removes the containers and their network. The images and the log files in `/var/log/btg/nginx` are kept, but Docker's copy of the logs is lost. `./deploy.sh start` creates the containers again. |
+| `./deploy.sh down` | Stops everything and removes the containers and their network. The images and the log files in `/var/log/btg` are kept, but Docker's copy of the logs is lost. `./deploy.sh start` creates the containers again. |
 
 Add `--dry-run` to any of them to see what it would do, without changing anything.
 
@@ -322,4 +361,5 @@ Open `https://radjquit.com/api/swagger-ui/index.html`. Authentication is needed.
 - [ ] `versions.env` on `main` no longer holds placeholder SHAs (`0000…`). Merge the first bump PR of each image first.
 - [ ] The certificates are in `/etc/nginx/certificates`, and user 101 can read the key (section 1.3).
 - [ ] The Nginx log folder belongs to user 101, and the logrotate configuration is installed (section 1.4).
+- [ ] The log folders of the back and the front exist and belong to users 10001 and 1000 (section 1.5).
 - [ ] Run **Release** with the deployment box ticked, then check `docker compose --env-file versions.env ps` in `/opt/btg`.
