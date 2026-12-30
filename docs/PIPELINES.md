@@ -27,6 +27,8 @@ The two pipelines are the same, with Java jobs for the back and Node jobs for th
 
 The Java and Node versions used by the tests are read from the `FROM` lines of the `Dockerfile`.
 
+The lint job also checks the formatting, with `npm run format:check` in the front and `spotless:check` in the back. Prettier expects LF line endings, so the `.gitattributes` of `btg_front`, `btg_infra` and `btg_shared` makes Git check text files out with LF, even on Windows. In `btg_back`, `mvnw.cmd` keeps the CRLF line endings that Dependabot stores, and Git doesn't convert it.
+
 ## btg_infra
 
 ### Pipeline
