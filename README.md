@@ -25,7 +25,7 @@ The Nginx image, the deployed versions and the deployment of BTG to the VPS.
 
 | Page | Content |
 |---|---|
-| [Forwarded headers](docs/application/forwarded-headers.md) | How Nginx gives the public address of the site to the back |
+| [Nginx setup](docs/application/nginx-setup.md) | Accepted host names, routes, and how Nginx gives the public address of the site to the back |
 | [Swagger in production](docs/application/swagger.md) | Open Swagger on the production site |
 
 ### Other repositories
