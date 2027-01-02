@@ -11,6 +11,8 @@ The shared rules and the workflow are in `btg_shared/CLAUDE.md`, next to this re
 - `dockerfile`: the Nginx image.
 - `versions.env`: the image of each application that gets deployed.
 - `deploy.sh`: runs on the VPS, from the Deploy workflow or by hand.
-- `docs`: installation and pipelines.
+- `docs/vps`: installation, file architecture and logs of the VPS.
+- `docs/cicd`: pipelines, deployment, GitHub settings and SonarQube Cloud.
+- `docs/application`: how the back is reached through Nginx, and Swagger in production.
 
 There is no format command here.

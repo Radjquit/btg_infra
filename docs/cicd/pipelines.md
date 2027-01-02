@@ -1,6 +1,6 @@
 # Pipelines
 
-This page explains what runs in each repository, what starts it, and how a commit reaches the VPS. To prepare the VPS, the secrets and SonarQube Cloud, see [INSTALL.md](INSTALL.md).
+This page explains what runs in each repository, what starts it, and how a commit reaches the VPS. To prepare them, see [Install the VPS](../vps/installation.md), [GitHub settings](github.md) and [SonarQube Cloud](sonarqube.md).
 
 ## Repositories
 
@@ -11,7 +11,7 @@ This page explains what runs in each repository, what starts it, and how a commi
 | `btg_front` | Application | `pipeline.yml` |
 | `btg_infra` | Nginx image, deployed versions and deployment | `pipeline.yml`, `release.yml`, `deploy.yml` |
 
-A `pipeline.yml` only says which jobs run, in which order and when. To change what a job does, change it in `btg_shared`.
+A `pipeline.yml` only says which jobs run, in which order and when. To change what a job does, change it in `btg_shared`: [Pipeline jobs](https://github.com/Radjquit/btg_shared/blob/main/docs/ci/pipeline-jobs.md) describes each job, and [CI overview](https://github.com/Radjquit/btg_shared/blob/main/docs/ci/overview.md) explains how to try a change.
 
 The jobs are called at `@main`: a change merged in `btg_shared` applies to the next run of the three other repositories. Keep such a change compatible with the pipelines that already call the job. For example, a job that needs a new permission fails until every caller grants it.
 
@@ -50,7 +50,7 @@ Started by hand: Actions → **Release** → **Run workflow** on `main`, with th
 
 A release gives a name to the state of the whole repository, including the SHAs in `versions.env`. The Nginx image keeps its SHA tag.
 
-A tag that starts with `v` always comes from this workflow: a tag ruleset only lets the GitHub App it uses create, move or delete one (see [INSTALL.md, section 3.1](INSTALL.md#31-protect-the-version-tags)). Any other tag can be created by hand, but can't be deployed.
+A tag that starts with `v` always comes from this workflow: a tag ruleset only lets the GitHub App it uses create, move or delete one (see [Protect the version tags](github.md#protect-the-version-tags)). Any other tag can be created by hand, but can't be deployed.
 
 It also updates the [board](https://github.com/users/Radjquit/projects/4) and the tickets of the four repositories:
 
@@ -62,7 +62,7 @@ A ticket is in the release when the code of its pull requests is: for `btg_back`
 
 | Job | When it fails |
 |---|---|
-| Check the board | Nothing is released. The usual causes are an expired `BOARD_TOKEN` (see [INSTALL.md, section 4](INSTALL.md#4-token-for-the-board)) or a renamed column. The column names are in `ci/release-board/release-board.mjs` of `btg_shared`. |
+| Check the board | Nothing is released. The usual causes are an expired `BOARD_TOKEN` (see [Token for the board](github.md#token-for-the-board)) or a renamed column. The column names are in `ci/release-board/release-board.mjs` of `btg_shared`. |
 | Create the release | The board is not changed. |
 | Update the board | The release exists, but the board is not up to date, and the deployment is not started. Fix the cause, then use **Re-run failed jobs**: it also starts the deployment if the box was ticked. |
 | Start the deployment | The release is complete. Use **Re-run failed jobs**, or run Deploy by hand. |
@@ -71,7 +71,7 @@ A ticket is in the release when the code of its pull requests is: for `btg_back`
 
 Started by the Release workflow when its box is ticked, or by hand: Actions → **Deploy** → **Run workflow**, with the version to deploy, for example `v1.1.0`. Leave **Use workflow from** on `main`: it chooses the workflow file, not what is deployed.
 
-It deploys the files of that tag, with the SHAs written in its `versions.env`. Only an existing `vX.Y.Z` tag is accepted, so `main` can't be deployed. To go back to a previous version, deploy its tag. See [INSTALL.md, section 7](INSTALL.md#7-how-a-deployment-works).
+It deploys the files of that tag, with the SHAs written in its `versions.env`. Only an existing `vX.Y.Z` tag is accepted, so `main` can't be deployed. To go back to a previous version, deploy its tag. See [Deployment](deployment.md).
 
 ## How a SHA reaches the VPS
 
