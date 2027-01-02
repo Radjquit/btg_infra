@@ -8,7 +8,7 @@ Nginx receives `https://radjquit.com/api/users`, removes `/api` and calls the ba
 
 ## The headers
 
-They are in [`nginx/default.conf`](../nginx/default.conf), in `location /api/`:
+They are in [`nginx/default.conf`](../../nginx/default.conf), in `location /api/`:
 
 | Header | Value | Use |
 |---|---|---|
@@ -22,6 +22,6 @@ The back can't tell if a header comes from Nginx or from the visitor. Nginx must
 
 ## What to know
 
-- The host name is always `radjquit.com`. If you open Swagger on `www.radjquit.com`, the browser should block "Try it out", because it calls another host. See [open Swagger in production](INSTALL.md#open-swagger-in-production)
+- The host name is always `radjquit.com`. If you open Swagger on `www.radjquit.com`, the browser should block "Try it out", because it calls another host. See [Swagger in production](swagger.md).
 - With `X-Forwarded-Proto`, the back knows that the visitor uses HTTPS, and sends `Strict-Transport-Security`. Browsers then use only HTTPS on `radjquit.com` and all its subdomains for one year, so every subdomain needs a valid certificate.
 - The Docker health check calls the back directly, without these headers.

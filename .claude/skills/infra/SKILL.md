@@ -5,13 +5,13 @@ description: Rules for changing the BTG infrastructure - Docker Compose, Nginx, 
 
 # Change the infrastructure
 
-Read `docs/INSTALL.md` for the VPS and the deployment, and `docs/PIPELINES.md` for the release.
+Read `docs/vps/installation.md` and `docs/vps/file-architecture.md` for the VPS, `docs/cicd/deployment.md` for the deployment, and `docs/cicd/pipelines.md` for the release.
 
 ## Production
 
 - Everything here ends up on the production VPS. There is no test environment.
 - Never connect to the VPS, and never run Release or Deploy. Give the developer the command or the menu instead.
-- If a change needs a manual step on the VPS, write it in `docs/INSTALL.md` and at the top of the pull request.
+- If a change needs a manual step on the VPS, write it in `docs/vps/installation.md` and at the top of the pull request.
 
 ## Rules
 
@@ -21,6 +21,7 @@ Read `docs/INSTALL.md` for the VPS and the deployment, and `docs/PIPELINES.md` f
 - The back and the front have a health check. Nginx starts only when both are healthy, and the deployment fails if they aren't in time.
 - `nginx/default.conf` is mounted, not copied in the image: a change there needs a deployment, not a new image.
 - Any change to the `dockerfile`, even a comment, builds and publishes a new Nginx image when it is merged.
+- If a change adds, moves or removes a file or a folder of the VPS, or a mount, update `docs/vps/file-architecture.md`.
 - Never commit a certificate, a key or a password.
 
 ## Check the change
