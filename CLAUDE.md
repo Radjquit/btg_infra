@@ -7,7 +7,7 @@ The shared rules and the workflow are in `btg_shared/CLAUDE.md`, next to this re
 ## Structure
 
 - `compose.yaml`: the three containers on the VPS (back, front and Nginx).
-- `nginx/default.conf`: routes. `/api/` goes to the back, everything else to the front.
+- `nginx/default.conf`: accepted host names and routes. `/api/` goes to the back, everything else to the front. Other host names are refused.
 - `dockerfile`: the Nginx image.
 - `versions.env`: the image of each application that gets deployed.
 - `deploy.sh`: runs on the VPS, from the Deploy workflow or by hand.
